@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hollow — Ops &amp; Stash Tracker</title>
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --panel: #12161c;
+      --panel-2: #171c24;
+      --border: #262e3a;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --green: #2ea043;
+      --green-bg: rgba(46, 160, 67, 0.14);
+      --yellow: #d29922;
+      --yellow-bg: rgba(210, 153, 34, 0.14);
+      --red: #f85149;
+      --red-bg: rgba(248, 81, 73, 0.14);
+      --blue: #58a6ff;
+      --blue-bg: rgba(88, 166, 255, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(11, 13, 16, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 8px;
+      background: #1f242c; border: 1px solid var(--border);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px; letter-spacing: 1px;
+    }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: 0.4px; }
+    .brand-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--panel);
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot.green { background: var(--green); }
+    .dot.yellow { background: var(--yellow); }
+    .dot.red { background: var(--red); }
+    .dot.blue { background: var(--blue); }
+    .dot.gray { background: #6e7681; }
+    .badge-aman { background: var(--green-bg); color: #56d364; border-color: rgba(46,160,67,0.4); }
+    .badge-siaga { background: var(--yellow-bg); color: #e3b341; border-color: rgba(210,153,34,0.4); }
+    .badge-lockdown { background: var(--red-bg); color: #ff7b72; border-color: rgba(248,81,73,0.4); }
+    .badge-nomin { background: var(--blue-bg); color: #79c0ff; border-color: rgba(88,166,255,0.4); }
+    button, .btn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: #222933; border-color: #3a4556; }
+    button.primary { background: var(--green); border-color: var(--green); color: #fff; }
+    button.primary:hover { background: #34b44b; }
+    button.danger { background: rgba(248,81,73,0.12); border-color: rgba(248,81,73,0.4); color: #ff7b72; }
+    button.danger:hover { background: rgba(248,81,73,0.22); }
+    button.sm { padding: 4px 8px; font-size: 11px; }
+    input, select, textarea {
+      background: #0d1117; color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 10px; font-size: 13px; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+    input[type="number"] { width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+    .layout { display: grid; grid-template-columns: 235px 1fr; min-height: calc(100vh - 65px); }
+    aside {
+      background: var(--panel); border-right: 1px solid var(--border);
+      padding: 16px 12px; display: flex; flex-direction: column; gap: 16px;
+    }
+    .nav-list { display: flex; flex-direction: column; gap: 4px; }
+    .nav-btn {
+      width: 100%; text-align: left; padding: 9px 12px; border-radius: 6px;
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center;
+    }
+    .nav-btn:hover { background: var(--panel-2); color: var(--text); }
+    .nav-btn.active { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+    .pic-box {
+      background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .pic-box label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .rules-box {
+      margin-top: auto; background: #0d1117; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; font-size: 11px; color: var(--muted);
+    }
+    .rules-box h4 { color: var(--text); font-size: 12px; margin-bottom: 6px; }
+    .rules-box ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+    main { padding: 20px; max-width: 1220px; width: 100%; }
+
+    /* SWITCH AUTO SYNC DI ATAS TAB */
+    .auto-sync-tab-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #0f1722;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .sync-switch-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sync-switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      cursor: pointer;
+    }
+    .sync-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .sync-slider {
+      position: absolute;
+      inset: 0;
+      background: #30363d;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .sync-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 2px;
+      bottom: 2px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .sync-switch input:checked + .sync-slider {
+      background: var(--green);
+      border-color: var(--green);
+    }
+    .sync-switch input:checked + .sync-slider::before {
+      transform: translateX(20px);
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+    .section-head {
+      display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 16px;
+    }
+    .section-head h2 { font-size: 19px; font-weight: 700; }
+    .section-head p { font-size: 12px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px;
+    }
+    .card-title { font-size: 13px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .big-num { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.5px; }
+    .progress-bar { height: 6px; background: #21262d; border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.25s; }
+    .checklist-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+    .check-pill {
+      padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: #0d1117;
+      font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+    .check-pill.done { background: var(--green-bg); border-color: rgba(46,160,67,0.45); color: #56d364; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #0d1117; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .subtabs { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+    .subtab-btn {
+      padding: 7px 14px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .subtab-btn.active { background: var(--panel-2); color: var(--text); border-color: var(--blue); }
+    .subtab-pane { display: none; }
+    .subtab-pane.active { display: block; }
+    .tx-bar {
+      display: grid; grid-template-columns: 115px 1.2fr 95px 1.3fr auto; gap: 8px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 14px;
+      align-items: end;
+    }
+    pre.discord-preview {
+      background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px; white-space: pre-wrap; color: #c9d1d9; max-height: 280px; overflow-y: auto;
+    }
+    .sync-panel {
+      display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end;
+      background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+    }
+    .mt-12 { margin-top: 12px; }
+    .mt-16 { margin-top: 16px; }
+    .mb-12 { margin-bottom: 12px; }
+    .text-muted { color: var(--muted); font-size: 12px; }
+    .text-green { color: #56d364; }
+    .text-red { color: #ff7b72; }
+    .flex-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { border-right: none; border-bottom: 1px solid var(--border); }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .checklist-grid { grid-template-columns: repeat(2, 1fr); }
+      .tx-bar, .sync-panel { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">H</div>
+    <div>
+      <div class="brand-title">HOLLOW — Ops &amp; Stash Tracker</div>
+      <div class="brand-sub">
+        <span id="clockWib">WIB --:--:--</span>
+        <span>•</span>
+        <span>Cutoff Harian: <b>01:00 WIB</b></span>
+        <span id="peakBadge" class="pill" style="padding:2px 8px;">OFF-PEAK</span>
+        <span id="syncBadge" class="pill badge-nomin" style="padding:2px 8px;cursor:pointer;" onclick="openCloudSettings()" title="Klik untuk atur Firebase Cloud Sync">
+          <span class="dot blue"></span> Local Ready
+        </span>
+      </div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <span class="pill" id="hdrLegal">Legal: -</span>
+    <span class="pill" id="hdrIllegal">Illegal: -</span>
+    <span class="pill" id="hdrHousing">Housing Pending: 0</span>
+    <button onclick="exportJSON()">Export JSON</button>
+    <label class="btn" style="cursor:pointer;">Import <input type="file" accept=".json" style="display:none;" onchange="importJSON(event)"></label>
+  </div>
+</header>
+
+<!-- TOP AUTO CLOUD SYNC BAR -->
+<div id="topSyncBar" style="background:#0f1722;border-bottom:1px solid var(--border);padding:8px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:12px;">
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <span id="topSyncDot" class="dot blue"></span>
+    <b id="topSyncTitle">Auto Cloud Sync Aktif</b>
+    <span class="text-muted" id="topSyncDesc">• Semua anggota otomatis tarik &amp; kirim update tiap 5 detik</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+    <input type="url" id="topCloudUrlInput" placeholder="Tempel URL Firebase .json (biar semua 1 database)" style="width:280px;padding:4px 8px;font-size:12px;" />
+    <button class="primary sm" onclick="saveTopCloudUrl()">Aktifkan</button>
+    <button class="sm" onclick="pullCloud(true)">Sync Sekarang</button>
+    <button class="sm" id="btnToggleAutoSync" onclick="toggleAutoSync()">Pause Auto</button>
+  </div>
+</div>
+
+<div class="layout">
+  <aside>
+    <div class="pic-box">
+      <label for="picName">PIC / Nama Pelaku Aktif</label>
+      <input type="text" id="picName" list="crewList" placeholder="Ketik nama (mis. Oscar)" onchange="savePicName()" />
+      <datalist id="crewList">
+        <option value="Oscar G Russell"></option>
+        <option value="Zoe Liam"></option>
+        <option value="Lilithara Belamort"></option>
+        <option value="Jordy Al"></option>
+        <option value="Alejandro Ferreira"></option>
+        <option value="Reza Zayden"></option>
+        <option value="Ucup Adhitama"></option>
+        <option value="Dave Carter"></option>
+        <option value="Vexxy Dikasturi"></option>
+        <option value="Anggara Weed"></option>
+        <option value="Angeline West"></option>
+        <option value="Gordon Mark"></option>
+        <option value="Vasco Wells"></option>
+        <option value="Keitaro"></option>
+      </datalist>
+      <div class="text-muted" style="font-size:10px;">Otomatis tercatat di <b>Log Masuk</b> / <b>Keluar</b> saat ubah stok atau kas.</div>
+    </div>
+
+    <div class="nav-list">
+      <button class="nav-btn active" onclick="switchTab('dashboard', this)"><span>Dashboard</span><span class="text-muted">ALL</span></button>
+      <button class="nav-btn" onclick="switchTab('raw', this)"><span>Raw Resources</span><span class="dot gray" id="dot-raw"></span></button>
+      <button class="nav-btn" onclick="switchTab('resources', this)"><span>Resources (Legal)</span><span class="dot gray" id="dot-resources"></span></button>
+      <button class="nav-btn" onclick="switchTab('illegal', this)"><span>Illegal Stash</span><span class="dot gray" id="dot-illegal"></span></button>
+      <button class="nav-btn" onclick="switchTab('money', this)"><span>Money &amp; Stash</span><span class="dot gray" id="dot-money"></span></button>
+      <button class="nav-btn" onclick="switchTab('activity', this)"><span>Activity</span><span class="dot gray" id="dot-activity"></span></button>
+      <button class="nav-btn" onclick="switchTab('housing', this)"><span>Housing Orders</span><span class="pill" style="padding:1px 6px;" id="nav-housing-cnt">0</span></button>
+      <button class="nav-btn" onclick="switchTab('overseer', this)"><span>Overseer Audit</span><span class="dot gray" id="dot-overseer"></span></button>
+      <button class="nav-btn" onclick="switchTab('logs', this)"><span>Update Log</span><span class="pill badge-nomin" style="padding:1px 6px;" id="nav-log-cnt">0</span></button>
+    </div>
+
+    <div class="flex-row" style="flex-direction:column; align-items:stretch;">
+      <button onclick="openCloudSettings()">☁️ Atur Cloud Sync</button>
+      <button onclick="resetChecklist()">Reset Harian (Checklist)</button>
+      <button class="danger" onclick="resetDefaultData()">Muat Ulang Data Awal</button>
+    </div>
+
+    <div class="rules-box">
+      <h4>Aturan Blok Hollow</h4>
+      <ul>
+        <li>Belanja Illegal <b>wajib Uang Merah</b>.</li>
+        <li>Cutoff harian: <b>01:00 WIB</b>.</li>
+        <li>Ambang: <span class="text-green">≥100%</span> • <span class="text-yellow">≥80%</span> • <span class="text-red">&lt;80%</span>.</li>
+        <li>Min <b>0</b> = <b>NO MIN</b>.</li>
+      </ul>
+    </div>
+  </aside>
+
+  <main>
+    <!-- SWITCH AUTO SYNC: ON DI ATAS SEMUA TAB -->
+    <div class="auto-sync-tab-bar" id="autoSyncTabBar">
+      <div class="sync-switch-wrap">
+        <label class="sync-switch" title="Nyalakan / Matikan Auto Sync">
+          <input type="checkbox" id="autoSyncToggle" checked onchange="toggleAutoSyncSwitch(this.checked)" />
+          <span class="sync-slider"></span>
+        </label>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="tabSyncStatusBadge" class="pill badge-aman" style="padding:2px 8px;">
+              <span class="dot green" id="tabSyncDot"></span>
+              <b id="tabSyncText">AUTO SYNC: ON</b>
+            </span>
+            <span class="text-muted" id="tabSyncTime">Siap sinkronisasi</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex-row">
+        <button class="sm" onclick="pullCloud(true)">Sync Sekarang</button>
+        <button class="sm" onclick="openCloudSettings()">Atur URL</button>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="tab-pane active">
+      <div class="section-head">
+        <div>
+          <h2>Ringkasan Audit &amp; Status Lapor</h2>
+          <p>Monitoring cepat Blok Legal, 3 Sub-Blok Illegal, kas brankas, dan kru paling aktif setor.</p>
+        </div>
+        <div class="flex-row">
+          <span class="pill badge-aman">≥100% AMAN</span>
+          <span class="pill badge-siaga">≥80% SIAGA</span>
+          <span class="pill badge-lockdown">&lt;80% LOCKDOWN</span>
+          <span class="pill badge-nomin">NO MIN</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title"><span>UANG HIJAU (LEGAL)</span><span class="pill" id="dash-uh-badge">-</span></div>
+          <div class="big-num" id="dash-uh-val">0</div>
+          <div class="progress-bar"><div class="progress-fill" id="dash-uh-bar" style="width:0%"></div></div>
+          <div class="flex-row" style="justify-content:space-between;">
+            <span class="text-muted" id="dash-uh-diff">Selisih: 0</span>
+            <span class="text-muted">min 100.000</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>UANG MERAH (ILLEGAL)</span><span class="pill" id="dash-um-badge">-</span></div>
+          <div class="big-num" id="dash-um-val">0</div>
+          <div class="progress-bar"><div class="progress-fill" id="dash-um-bar" style="width:0%"></div></div>
+          <div class="flex-row" style="justify-content:space-between;">
+            <span class="text-muted" id="dash-um-diff">Selisih: 0</span>
+            <span class="text-muted">min 150.000</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-16">
+        <div class="card-title">
+          <span>Checklist Laporan Harian (Cutoff 01:00 WIB)</span>
+          <span class="text-muted" id="dash-check-count">0/6 role sudah lapor</span>
+        </div>
+        <div class="checklist-grid" id="checklistGrid"></div>
+      </div>
+
+      <div class="grid-2 mt-16">
+        <div class="card">
+          <div class="card-title"><span>1. BLOK LEGAL / OPERASIONAL</span><span class="pill" id="dash-legal-badge">-</span></div>
+          <div class="grid-2" id="dash-legal-cards"></div>
+        </div>
+        <div class="card">
+          <div class="card-title"><span>2. BLOK ILLEGAL (3 SUB-BLOK)</span><span class="pill" id="dash-illegal-badge">-</span></div>
+          <div class="grid-3" id="dash-illegal-cards"></div>
+        </div>
+      </div>
+
+      <div class="card mt-16" id="cloudSettingsCard">
+        <div class="card-title">
+          <span>☁️ Cloud Sync (Firebase Realtime Database)</span>
+          <span class="text-muted" id="cloudLastSync">Belum disambungkan</span>
+        </div>
+        <p class="text-muted mb-12">
+          Tempel URL Realtime Database berakhiran <code>.json</code> (contoh: <code>https://nama-db.firebasedatabase.app/hollow.json</code>) agar semua anggota kru sync otomatis.
+        </p>
+        <div class="sync-panel">
+          <div class="field">
+            <label for="cloudUrlInput">Firebase Realtime Database JSON URL</label>
+            <input type="url" id="cloudUrlInput" placeholder="https://.../hollow.json" />
+          </div>
+          <button class="primary" onclick="saveCloudUrl()">Simpan &amp; Sync</button>
+          <button onclick="clearCloudUrl()">Mode Lokal Saja</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RAW RESOURCES -->
+    <section id="tab-raw" class="tab-pane">
+      <div class="section-head">
+        <div><h2>Raw Resources</h2><p>Stok bahan mentah. Ubah angka stok atau batas <b>Min</b> kapan saja (set 0 jika tanpa minimal).</p></div>
+        <button class="primary sm" onclick="copyDiscord('raw')">Copy Laporan Discord</button>
+      </div>
+      <div class="card mb-12"><div class="meta-grid" id="meta-raw"></div></div>
+      <div class="table-wrap"><table id="tbl-raw"></table></div>
+    </section>
+
+    <!-- RESOURCES LEGAL -->
+    <section id="tab-resources" class="tab-pane">
+      <div class="section-head">
+        <div><h2>Resources (Legal)</h2><p>Bahan jadi &amp; operasional legal, termasuk <b>Bubuk mesiu</b>.</p></div>
+        <button class="primary sm" onclick="copyDiscord('resources')">Copy Laporan Discord</button>
+      </div>
+      <div class="card mb-12"><div class="meta-grid" id="meta-resources"></div></div>
+      <div class="table-wrap"><table id="tbl-resources"></table></div>
+    </section>
+
+    <!-- ILLEGAL STASH -->
+    <section id="tab-illegal" class="tab-pane">
+      <div class="section-head">
+        <div><h2>Illegal Stash (3 Sub-Blok)</h2><p>Persenjataan, Robbery, dan Bahan-bahan. Ubah <b>Uang Merah</b> otomatis minta keperluan.</p></div>
+        <button class="primary sm" onclick="copyDiscord('illegal')">Copy Laporan Discord</button>
+      </div>
+      <div class="card mb-12"><div class="meta-grid" id="meta-illegal"></div></div>
+      <h3 style="font-size:14px;margin:14px 0 8px;">A) Persenjataan</h3>
+      <div class="table-wrap"><table id="tbl-ill_persenjataan"></table></div>
+      <h3 style="font-size:14px;margin:14px 0 8px;">B) Robbery</h3>
+      <div class="table-wrap"><table id="tbl-ill_robbery"></table></div>
+      <h3 style="font-size:14px;margin:14px 0 8px;">C) Bahan-bahan</h3>
+      <div class="table-wrap"><table id="tbl-ill_bahan"></table></div>
+    </section>
+
+    <!-- MONEY & STASH -->
+    <section id="tab-money" class="tab-pane">
+      <div class="section-head">
+        <div><h2>Money &amp; Stash</h2><p>Audit <b>Uang Hijau</b> (ubah angka otomatis minta keperluan) &amp; catatan kas.</p></div>
+        <button class="primary sm" onclick="copyDiscord('money')">Copy Laporan Discord</button>
+      </div>
+      <div class="card"><div class="meta-grid" id="meta-money"></div></div>
+    </section>
+
+    <!-- ACTIVITY -->
+    <section id="tab-activity" class="tab-pane">
+      <div class="section-head">
+        <div><h2>Activity Log</h2><p>Ringkasan operasi harian &amp; kebutuhan gear.</p></div>
+        <button class="primary sm" onclick="copyDiscord('activity')">Copy Laporan Discord</button>
+      </div>
+      <div class="card"><div class="meta-grid" id="meta-activity"></div></div>
+    </section>
+
+    <!-- HOUSING ORDERS -->
+    <section id="tab-housing" class="tab-pane">
+      <div class="section-head">
+        <div><h2>Housing Orders</h2><p>Antrean pesanan housing antar gang.</p></div>
+        <button class="primary sm" onclick="addHousingRow()">+ Tambah Order</button>
+      </div>
+      <div class="table-wrap"><table id="tbl-housing"></table></div>
+    </section>
+
+    <!-- OVERSEER AUDIT -->
+    <section id="tab-overseer" class="tab-pane">
+      <div class="section-head">
+        <div><h2>Overseer Audit &amp; Preview Discord</h2><p>Catatan evaluasi dan preview laporan siap copy-paste ke Discord.</p></div>
+        <button class="primary sm" onclick="copyDiscord('all')">Copy Rekap Lengkap</button>
+      </div>
+      <div class="card mb-12"><div class="meta-grid" id="meta-overseer"></div></div>
+      <div class="card">
+        <div class="card-title"><span>Preview Copy-Paste Discord</span></div>
+        <pre class="discord-preview" id="discordPreview"></pre>
+      </div>
+    </section>
+
+    <!-- UPDATE LOG & LEADERBOARD -->
+    <section id="tab-logs" class="tab-pane">
+      <div class="section-head">
+        <div>
+          <h2>Update Log</h2>
+          <p>Pisah otomatis <b>Log Masuk (Setor)</b>, <b>Log Keluar (Ambil)</b>, dan <b>Log Sistem</b> — termasuk <b>Uang Hijau</b> &amp; <b>Uang Merah</b>.</p>
+        </div>
+        <div class="flex-row">
+          <button class="danger sm" onclick="clearAllLogs()">Hapus Semua Log</button>
+        </div>
+      </div>
+
+      <div class="tx-bar">
+        <div class="field">
+          <label>Jenis</label>
+          <select id="txType">
+            <option value="in">Setor (Masuk)</option>
+            <option value="out">Ambil (Keluar)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Item / Kas</label>
+          <select id="txItem"></select>
+        </div>
+        <div class="field">
+          <label>Jumlah / Nominal</label>
+          <input type="number" id="txQty" min="1" value="10" style="width:100%;" />
+        </div>
+        <div class="field">
+          <label>Keperluan / Catatan</label>
+          <input type="text" id="txNote" list="reasonList" placeholder="mis. Beli lockpick / Robbery" />
+          <datalist id="reasonList">
+            <option value="Belanja Illegal"></option>
+            <option value="Beli Lockpick / Robbery"></option>
+            <option value="Beli Bahan Legal"></option>
+            <option value="Housing"></option>
+            <option value="Operasional / Perang"></option>
+            <option value="Hasil Jual Housing"></option>
+            <option value="Hasil Robbery"></option>
+          </datalist>
+        </div>
+        <button class="primary" onclick="submitManualTx()">Catat &amp; Update</button>
+      </div>
+
+      <div class="subtabs">
+        <button class="subtab-btn active" onclick="switchLogSubtab('in', this)">📥 Log Masuk (Setor) <span id="cnt-in">(0)</span></button>
+        <button class="subtab-btn" onclick="switchLogSubtab('out', this)">📤 Log Keluar (Ambil) <span id="cnt-out">(0)</span></button>
+        <button class="subtab-btn" onclick="switchLogSubtab('sys', this)">⚙️ Log Sistem &amp; Audit <span id="cnt-sys">(0)</span></button>
+      </div>
+
+      <div id="subtab-in" class="subtab-pane active">
+        <div class="table-wrap"><table id="tbl-log-in"></table></div>
+      </div>
+      <div id="subtab-out" class="subtab-pane">
+        <div class="table-wrap"><table id="tbl-log-out"></table></div>
+      </div>
+      <div id="subtab-sys" class="subtab-pane">
+        <div class="table-wrap"><table id="tbl-log-sys"></table></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+const STORAGE_KEY = 'hollow_stash_tracker_v5';
+const PIC_KEY = 'hollow_active_pic';
+const CLOUD_URL_KEY = 'hollow_firebase_url';
+const AUTO_SYNC_PAUSED_KEY = 'hollow_auto_sync_paused';
+
+const DEFAULT_CLOUD_URL = 'https://hollowstash-default-rtdb.asia-southeast1.firebasedatabase.app/hollow.json';
+const SYNC_POLL_MS = 5000;
+const SYNC_MAX_BACKOFF_MS = 30000;
+const SYNC_DEBOUNCE_MS = 600;
+const CLIENT_ID = 'client_' + Math.random().toString(36).slice(2, 10);
+
+const ITEM_CATALOG = {
+  raw: [
+    ['silver_ore', 'Silver Ore', 1000], ['gold_ore', 'Gold Ore', 1000], ['platinum_ore', 'Platinum Ore', 1000],
+    ['cooper_ore', 'Cooper Ore', 1000], ['alumunium_ore', 'Alumunium Ore', 1000], ['stone', 'Stone', 0],
+    ['kain', 'Kain', 500], ['coal', 'Coal', 1500], ['iron_ore', 'Iron Ore', 1000],
+    ['kulit', 'Kulit', 300], ['sand', 'Sand', 1000], ['box', 'Box', 1000]
+  ],
+  resources: [
+    ['recycle_box', 'Recycle Box', 100], ['cooper_ingot', 'Cooper Ingot', 500], ['steel_ingot', 'Steel Ingot', 500],
+    ['gold_ingot', 'Gold Ingot', 500], ['iron_ingot', 'Iron Ingot', 500], ['silver_ingot', 'Silver Ingot', 500],
+    ['alumunium_ingot', 'Alumunium Ingot', 500], ['kain_kemasan', 'Kain Kemasan', 200], ['platinum_ingot', 'Platinum Ingot', 500],
+    ['baggy', 'Baggy', 1000], ['scrap_metal', 'Scrap Metal', 500], ['karet', 'Karet', 200], ['bubuk_mesiu', 'Bubuk Mesiu', 500]
+  ],
+  ill_persenjataan: [
+    ['mpa', 'MPA', 10], ['glock', 'Glock', 10], ['mpx', 'MPX', 5],
+    ['peluru_9mm', 'Peluru 9mm', 5000], ['peluru_45acp', 'Peluru .45 ACP', 5000], ['vest', 'Vest', 50]
+  ],
+  ill_robbery: [
+    ['bor_atm', 'Bor ATM', 10], ['lockpick', 'Lockpick', 20], ['tablet_carsteal', 'Tablet Carsteal', 5],
+    ['electronic_kit', 'Electronic Kit', 5], ['acces_card', 'Access Card', 5], ['code_lock', 'Code Lock', 5], ['hacking_usb', 'Hacking USB', 5]
+  ],
+  ill_bahan: [
+    ['plat_baja', 'Plat Baja', 50], ['cubensis', 'Cubensis', 200], ['fly_agaric', 'Fly Agaric', 200],
+    ['rye_ergot', 'Rye Ergot', 200], ['liberty_cap', 'Liberty Cap', 200], ['selongsong_9mm', 'Selongsong 9mm', 1000],
+    ['selongsong_45acp', 'Selongsong .45 ACP', 1000], ['bp_glock', 'BP Glock', 10], ['bp_mpa', 'BP MPA', 10],
+    ['bubuk_besi', 'Bubuk Besi', 0], ['housing', 'Housing', 0], ['muzzle', 'Muzzle', 0],
+    ['handgrip', 'Handgrip', 0], ['set_partisi_senjata', 'Set Partisi Senjata', 0], ['set_perbaikan_senjata', 'Set Perbaikan Senjata', 15]
+  ]
+};
+
+function buildDefaultState() {
+  const mins = {};
+  Object.keys(ITEM_CATALOG).forEach(cat => {
+    mins[cat] = {};
+    ITEM_CATALOG[cat].forEach(([k, , m]) => mins[cat][k] = m);
+  });
+  return {
+    updatedAt: Date.now(),
+    updatedBy: CLIENT_ID,
+    rawMeta: { tgl: '28/12', pj: '-Reza, Anggara', handoff: '-Reza', kendala: '-' },
+    raw: {
+      silver_ore: 1132, gold_ore: 1004, platinum_ore: 969, cooper_ore: 1549,
+      alumunium_ore: 1489, stone: 0, kain: 561, coal: 3629,
+      iron_ore: 1457, kulit: 44, sand: 982, box: 182
+    },
+    resMeta: { tgl: '28/12', pj: '-', handoff: '-', reqRaw: 'Cooper ore, Stone, Kulit, Box' },
+    resources: {
+      recycle_box: 124, cooper_ingot: 1457, steel_ingot: 1049, gold_ingot: 1222,
+      iron_ingot: 1079, silver_ingot: 3859, alumunium_ingot: 1618, kain_kemasan: 308,
+      platinum_ingot: 2634, baggy: 38, scrap_metal: 1273, karet: 22, bubuk_mesiu: 1852
+    },
+    illMeta: { tgl: '28/12', pj: '-', uangMerah: 79881, belanja: '', masuk: '-' },
+    ill_persenjataan: { mpa: 17, glock: 2, mpx: 5, peluru_9mm: 10750, peluru_45acp: 5673, vest: 45 },
+    ill_robbery: { bor_atm: 15, lockpick: 20, tablet_carsteal: 10, electronic_kit: 5, acces_card: 6, code_lock: 5, hacking_usb: 5 },
+    ill_bahan: {
+      plat_baja: 25, cubensis: 322, fly_agaric: 299, rye_ergot: 438, liberty_cap: 403,
+      selongsong_9mm: 1100, selongsong_45acp: 1000, bp_glock: 10, bp_mpa: 15, bubuk_besi: 476,
+      housing: 0, muzzle: 0, handgrip: 0, set_partisi_senjata: 0, set_perbaikan_senjata: 15
+    },
+    mins,
+    money: { tgl: '28/12', pj: '-', uangHijau: 262000, masuk: '0', keluar: '0', selisih: '-', warning: 'Uang Merah di bawah 150k.' },
+    activity: { tgl: '28/12 19:00-01:00', caller: '-', ops: 'Robbery / Restock', hasil: '-', handoff: 'Illegal Handler', reqGear: 'Lockpick & Vest' },
+    overseer: { tgl: '28/12', order: 'All-black aman', approval: '-', pivot: 'Fokus restock Raw, Robbery, dan cari Uang Merah' },
+    checklist: { raw: true, resources: false, illegal: false, money: false, activity: false, overseer: false },
+    housing: [{ id: 1798330600303, gang: 'LS13', total: '25', deadline: '28/12/2026', status: 'Pending' }],
+    txLogs: [],
+    sysLogs: []
+  };
+}
+
+function normalizeState(parsed) {
+  const def = buildDefaultState();
+  const merged = { ...def, ...(parsed || {}) };
+  merged.mins = { ...def.mins, ...((parsed && parsed.mins) || {}) };
+  Object.keys(ITEM_CATALOG).forEach(cat => {
+    merged[cat] = { ...def[cat], ...((parsed && parsed[cat]) || {}) };
+    merged.mins[cat] = { ...def.mins[cat], ...(merged.mins[cat] || {}) };
+  });
+  merged.rawMeta = { ...def.rawMeta, ...((parsed && parsed.rawMeta) || {}) };
+  merged.resMeta = { ...def.resMeta, ...((parsed && parsed.resMeta) || {}) };
+  merged.illMeta = { ...def.illMeta, ...((parsed && parsed.illMeta) || {}) };
+  merged.money = { ...def.money, ...((parsed && parsed.money) || {}) };
+  merged.activity = { ...def.activity, ...((parsed && parsed.activity) || {}) };
+  merged.overseer = { ...def.overseer, ...((parsed && parsed.overseer) || {}) };
+  merged.checklist = { ...def.checklist, ...((parsed && parsed.checklist) || {}) };
+  merged.txLogs = Array.isArray(parsed && parsed.txLogs) ? parsed.txLogs : [];
+  merged.sysLogs = Array.isArray(parsed && parsed.sysLogs) ? parsed.sysLogs : [];
+  merged.housing = Array.isArray(parsed && parsed.housing) ? parsed.housing : [];
+  merged.updatedAt = Number((parsed && parsed.updatedAt) || Date.now());
+  return merged;
+}
+
+function getCloudUrl() {
+  return (localStorage.getItem(CLOUD_URL_KEY) || DEFAULT_CLOUD_URL || '').trim();
+}
+function isAutoSyncPaused() {
+  return localStorage.getItem(AUTO_SYNC_PAUSED_KEY) === '1';
+}
+
+function syncToggleUI() {
+  const isOn = !isAutoSyncPaused();
+  const toggle = document.getElementById('autoSyncToggle');
+  const badge = document.getElementById('tabSyncStatusBadge');
+  const dot = document.getElementById('tabSyncDot');
+  const text = document.getElementById('tabSyncText');
+  const oldBtn = document.getElementById('btnToggleAutoSync');
+
+  if (toggle) toggle.checked = isOn;
+  if (oldBtn) oldBtn.textContent = isOn ? 'Pause Auto' : 'Resume Auto';
+
+  if (badge && dot && text) {
+    badge.className = isOn ? 'pill badge-aman' : 'pill badge-nomin';
+    dot.className = isOn ? 'dot green' : 'dot gray';
+    text.textContent = isOn ? 'AUTO SYNC: ON' : 'AUTO SYNC: OFF';
+  }
+}
+
+function toggleAutoSync() {
+  toggleAutoSyncSwitch(isAutoSyncPaused());
+}
+
+function toggleAutoSyncSwitch(isOn) {
+  localStorage.setItem(AUTO_SYNC_PAUSED_KEY, isOn ? '0' : '1');
+  syncToggleUI();
+  restartCloudLoop();
+  if (isOn && getCloudUrl()) {
+    pullCloud(true);
+    setSyncBadge('live', 'Auto Cloud Live');
+  } else {
+    setSyncBadge('local', 'Auto Sync OFF', 'Sinkronisasi otomatis dimatikan sementara');
+  }
+}
+
+function setSyncBadge(mode, text, detailOverride = '') {
+  const badge = document.getElementById('syncBadge');
+  if (!badge) return;
+  const map = {
+    local: ['pill badge-nomin', 'blue'],
+    live: ['pill badge-aman', 'green'],
+    sync: ['pill badge-siaga', 'yellow'],
+    err: ['pill badge-lockdown', 'red']
+  };
+  const [cls, dot] = map[mode] || map.local;
+  badge.className = cls;
+  badge.style.padding = '2px 8px';
+  badge.innerHTML = `<span class="dot ${dot}"></span> ${text}`;
+
+  const topDot = document.getElementById('topSyncDot');
+  const topTitle = document.getElementById('topSyncTitle');
+  const topDesc = document.getElementById('topSyncDesc');
+  if (topDot) topDot.className = `dot ${dot}`;
+  if (topTitle) topTitle.textContent = text;
+  if (topDesc) {
+    if (detailOverride) topDesc.textContent = `• ${detailOverride}`;
+    else if (mode === 'live') topDesc.textContent = '• Terhubung — semua anggota otomatis tarik & kirim update tiap 5 detik';
+    else if (mode === 'sync') topDesc.textContent = '• Sedang menyinkronkan data ke cloud...';
+    else if (mode === 'err') topDesc.textContent = '• Gagal terhubung ke endpoint cloud (backoff aktif)';
+    else topDesc.textContent = '• Simpan lokal aktif — tempel URL Firebase .json di kanan untuk sync semua kru';
+  }
+
+  const tabTime = document.getElementById('tabSyncTime');
+  const isOn = !isAutoSyncPaused();
+  if (tabTime) {
+    if (!isOn) tabTime.textContent = 'Dijeda manual (data tetap tersimpan di lokal)';
+    else if (mode === 'live') tabTime.textContent = `Tersinkron • ${nowWibString()}`;
+    else if (mode === 'sync') tabTime.textContent = 'Menyinkronkan ke cloud...';
+    else if (mode === 'err') tabTime.textContent = 'Koneksi tertunda — coba ulang otomatis';
+    else tabTime.textContent = 'Mode lokal';
+  }
+  syncToggleUI();
+}
+
+function openCloudSettings() {
+  switchTab('dashboard', document.querySelectorAll('.nav-btn')[0]);
+  const card = document.getElementById('cloudSettingsCard');
+  card.scrollIntoView({ behavior: 'smooth' });
+  document.getElementById('cloudUrlInput').focus();
+}
+
+function saveTopCloudUrl() {
+  const val = document.getElementById('topCloudUrlInput').value.trim();
+  const mainInput = document.getElementById('cloudUrlInput');
+  if (mainInput) mainInput.value = val;
+  saveCloudUrl();
+}
+
+function saveCloudUrl() {
+  const url = (document.getElementById('cloudUrlInput')?.value || document.getElementById('topCloudUrlInput')?.value || '').trim();
+  const topInput = document.getElementById('topCloudUrlInput');
+  if (topInput) topInput.value = url;
+  if (url && !url.startsWith('https://')) {
+    alert('URL Firebase harus diawali https://');
+    return;
+  }
+  localStorage.setItem(CLOUD_URL_KEY, url);
+  localStorage.setItem(AUTO_SYNC_PAUSED_KEY, '0');
+  syncToggleUI();
+  backoffMs = SYNC_POLL_MS;
+  restartCloudLoop();
+  if (!url) {
+    setSyncBadge('local', 'Local Ready');
+    document.getElementById('cloudLastSync').textContent = 'Mode Lokal';
+    return;
+  }
+  pullCloud(true);
+}
+
+function clearCloudUrl() {
+  localStorage.removeItem(CLOUD_URL_KEY);
+  document.getElementById('cloudUrlInput').value = '';
+  if (document.getElementById('topCloudUrlInput')) document.getElementById('topCloudUrlInput').value = '';
+  clearTimeout(cloudTimer);
+  setSyncBadge('local', 'Local Ready');
+  document.getElementById('cloudLastSync').textContent = 'Mode Lokal';
+}
+
+let state = loadState();
+let cloudTimer = null;
+let backoffMs = SYNC_POLL_MS;
+let pushDebounceTimer = null;
+let isSyncing = false;
+let pendingPush = false;
+let isEditingInput = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return buildDefaultState();
+    return normalizeState(JSON.parse(raw));
+  } catch { return buildDefaultState(); }
+}
+
+function getActor() {
+  const el = document.getElementById('picName');
+  return (el && el.value.trim()) || localStorage.getItem(PIC_KEY) || 'Anonim';
+}
+function savePicName() { localStorage.setItem(PIC_KEY, document.getElementById('picName').value.trim()); }
+function nowWibString() {
+  return new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+}
+function fmt(n) { return Number(n || 0).toLocaleString('id-ID'); }
+function itemLabel(cat, key) {
+  if (cat === 'money' && key === 'uangHijau') return 'Uang Hijau (Legal)';
+  if (cat === 'illMeta' && key === 'uangMerah') return 'Uang Merah (Illegal)';
+  const found = (ITEM_CATALOG[cat] || []).find(([k]) => k === key);
+  return found ? found[1] : key;
+}
+
+function saveState(skipCloud = false) {
+  state.updatedAt = Date.now();
+  state.updatedBy = CLIENT_ID;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  if (!skipCloud && getCloudUrl() && !isAutoSyncPaused()) schedulePushCloud();
+}
+
+function schedulePushCloud() {
+  if (!getCloudUrl() || isAutoSyncPaused()) return;
+  clearTimeout(pushDebounceTimer);
+  setSyncBadge('sync', 'Menunggu Sync...', 'Perubahan tersimpan lokal, antre kirim ke cloud');
+  pushDebounceTimer = setTimeout(() => { pushCloud(); }, SYNC_DEBOUNCE_MS);
+}
+
+async function pushCloud() {
+  const url = getCloudUrl();
+  if (!url || isAutoSyncPaused()) return;
+  if (isSyncing) { pendingPush = true; return; }
+  isSyncing = true;
+  try {
+    setSyncBadge('sync', 'Auto-Sync...');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(url, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(state),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    backoffMs = SYNC_POLL_MS;
+    setSyncBadge('live', 'Auto Cloud Live');
+    const el = document.getElementById('cloudLastSync');
+    if (el) el.textContent = 'Auto-Sync: ' + nowWibString();
+  } catch {
+    backoffMs = Math.min(backoffMs * 2, SYNC_MAX_BACKOFF_MS);
+    setSyncBadge('err', 'Sync Tertunda', `Coba lagi dalam ${Math.round(backoffMs / 1000)} detik (data aman di lokal)`);
+    const el = document.getElementById('cloudLastSync');
+    if (el) el.textContent = 'Gagal sync — backup lokal aktif';
+  } finally {
+    isSyncing = false;
+    if (pendingPush) { pendingPush = false; schedulePushCloud(); }
+  }
+}
+
+async function pullCloud(initialPushIfEmpty = false) {
+  const url = getCloudUrl();
+  if (!url) { setSyncBadge('local', 'Local Ready'); return; }
+  if (isSyncing || pendingPush) return;
+  isSyncing = true;
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store', signal: controller.signal });
+    clearTimeout(timeout);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    backoffMs = SYNC_POLL_MS;
+
+    if (data && data.raw) {
+      const remoteTs = Number(data.updatedAt || 0);
+      const localTs = Number(state.updatedAt || 0);
+      if (remoteTs > localTs && data.updatedBy !== CLIENT_ID) {
+        state = normalizeState(data);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (!isEditingInput) renderAll();
+      } else if (localTs > remoteTs && !isAutoSyncPaused()) {
+        pendingPush = true;
+      }
+      setSyncBadge('live', isAutoSyncPaused() ? 'Auto Paused' : 'Auto Cloud Live');
+      const el = document.getElementById('cloudLastSync');
+      if (el) el.textContent = 'Auto-Sync: ' + nowWibString();
+    } else if (initialPushIfEmpty && !isAutoSyncPaused()) {
+      pendingPush = true;
+    } else {
+      setSyncBadge('live', 'Cloud Ready');
+    }
+  } catch {
+    backoffMs = Math.min(backoffMs * 2, SYNC_MAX_BACKOFF_MS);
+    setSyncBadge('err', 'Offline / Retry', `Tarikan berikutnya ${Math.round(backoffMs / 1000)} detik`);
+  } finally {
+    isSyncing = false;
+    if (pendingPush && !isAutoSyncPaused()) { pendingPush = false; schedulePushCloud(); }
+  }
+}
+
+function restartCloudLoop() {
+  clearTimeout(cloudTimer);
+  if (!getCloudUrl() || isAutoSyncPaused()) return;
+  const loop = async () => {
+    await pullCloud();
+    cloudTimer = setTimeout(loop, backoffMs);
+  };
+  cloudTimer = setTimeout(loop, SYNC_POLL_MS);
+}
+
+function addTxLog(type, cat, key, before, after, note = '') {
+  const qty = Math.abs(after - before);
+  if (qty === 0) return;
+  state.txLogs.unshift({
+    id: Date.now() + Math.floor(Math.random() * 999),
+    ts: Date.now(), timeWib: nowWibString(), type, actor: getActor(),
+    cat, itemKey: key, itemName: itemLabel(cat, key), qty, before, after, note
+  });
+  if (state.txLogs.length > 500) state.txLogs.length = 500;
+}
+
+function addSysLog(action, detail) {
+  state.sysLogs.unshift({ id: Date.now() + Math.floor(Math.random() * 999), ts: Date.now(), timeWib: nowWibString(), actor: getActor(), action, detail });
+  if (state.sysLogs.length > 300) state.sysLogs.length = 300;
+}
+
+function getStatus(val, min) {
+  if (!min || min <= 0) return { label: 'NO MIN', cls: 'badge-nomin', dot: 'blue', pct: 100 };
+  const pct = Math.round((val / min) * 100);
+  if (pct >= 100) return { label: 'AMAN', cls: 'badge-aman', dot: 'green', pct: Math.min(pct, 100) };
+  if (pct >= 80) return { label: 'SIAGA', cls: 'badge-siaga', dot: 'yellow', pct };
+  return { label: 'LOCKDOWN', cls: 'badge-lockdown', dot: 'red', pct };
+}
+
+function catSummary(cat) {
+  const items = ITEM_CATALOG[cat];
+  let kurang = 0;
+  items.forEach(([k]) => {
+    const min = Number(state.mins[cat][k] || 0);
+    const val = Number(state[cat][k] || 0);
+    if (min > 0 && val < min) kurang++;
+  });
+  const st = kurang === 0 ? { label: 'AMAN', cls: 'badge-aman', dot: 'green' } : { label: 'LOCKDOWN', cls: 'badge-lockdown', dot: 'red' };
+  return { total: items.length, kurang, st };
+}
+
+function updateStock(cat, key, newValRaw) {
+  const newVal = Math.max(0, Number(newValRaw || 0));
+  const oldVal = Number(state[cat][key] || 0);
+  if (newVal === oldVal) return;
+  state[cat][key] = newVal;
+  addTxLog(newVal > oldVal ? 'in' : 'out', cat, key, oldVal, newVal, 'Edit langsung tabel');
+  saveState();
+  renderAll();
+}
+
+function updateMin(cat, key, newMinRaw) {
+  const newMin = Math.max(0, Number(newMinRaw || 0));
+  const oldMin = Number(state.mins[cat][key] || 0);
+  if (newMin === oldMin) return;
+  state.mins[cat][key] = newMin;
+  addSysLog('Ubah Min', `${itemLabel(cat, key)}: ${fmt(oldMin)} → ${fmt(newMin)}`);
+  saveState();
+  renderAll();
+}
+
+function updateMeta(objKey, field, val) {
+  const isCash = (objKey === 'money' && field === 'uangHijau') || (objKey === 'illMeta' && field === 'uangMerah');
+  const oldVal = isCash ? Number(state[objKey][field] || 0) : state[objKey][field];
+  const newVal = isCash ? Math.max(0, Number(val || 0)) : val;
+  if (isCash) {
+    if (newVal === oldVal) return;
+    const type = newVal > oldVal ? 'in' : 'out';
+    const diff = Math.abs(newVal - oldVal);
+    const reason = prompt(
+      `${itemLabel(objKey, field)} ${type === 'in' ? 'bertambah' : 'berkurang'} ${fmt(diff)} (${fmt(oldVal)} → ${fmt(newVal)}).\nMasukkan keperluan / alasan:`,
+      type === 'in' ? 'Setor kas' : 'Belanja / Operasional'
+    );
+    const note = (reason && reason.trim()) ? reason.trim() : (type === 'in' ? 'Setor kas' : 'Pengeluaran kas');
+    state[objKey][field] = newVal;
+    addTxLog(type, objKey, field, oldVal, newVal, note);
+    saveState();
+    renderAll();
+    return;
+  }
+  state[objKey][field] = newVal;
+  addSysLog('Update Meta', `${objKey}.${field}: "${oldVal}" → "${state[objKey][field]}"`);
+  saveState();
+  renderAll();
+}
+
+function toggleChecklist(role) {
+  state.checklist[role] = !state.checklist[role];
+  addSysLog('Checklist', `Role ${role.toUpperCase()} → ${state.checklist[role] ? 'Sudah Lapor' : 'Belum'}`);
+  saveState();
+  renderAll();
+}
+function resetChecklist() {
+  if (!confirm('Reset semua checklist laporan harian?')) return;
+  Object.keys(state.checklist).forEach(k => state.checklist[k] = false);
+  addSysLog('Reset Harian', 'Semua checklist laporan harian direset.');
+  saveState();
+  renderAll();
+}
+function resetDefaultData() {
+  if (!confirm('Muat ulang data default?')) return;
+  state = buildDefaultState();
+  addSysLog('Reset Data', 'Memuat ulang data default.');
+  saveState();
+  renderAll();
+}
+
+function submitManualTx() {
+  const type = document.getElementById('txType').value;
+  const [cat, key] = document.getElementById('txItem').value.split('::');
+  const qty = Math.max(1, Number(document.getElementById('txQty').value || 0));
+  const note = document.getElementById('txNote').value.trim() || (type === 'in' ? 'Setor manual' : 'Ambil manual');
+  const before = Number(state[cat][key] || 0);
+  const after = type === 'in' ? before + qty : Math.max(0, before - qty);
+  state[cat][key] = after;
+  addTxLog(type, cat, key, before, after, note);
+  document.getElementById('txNote').value = '';
+  saveState();
+  renderAll();
+  alert(`${type === 'in' ? 'Setor' : 'Ambil'} tercatat: ${itemLabel(cat, key)} (${fmt(before)} → ${fmt(after)})\nKeperluan: ${note}\nOleh: ${getActor()}`);
+}
+
+function addHousingRow() { state.housing.push({ id: Date.now(), gang: 'Nama Gang', total: '0', deadline: 'DD/MM/2026', status: 'Pending' }); saveState(); renderAll(); }
+function updateHousing(idx, field, val) { state.housing[idx][field] = val; saveState(); renderAll(); }
+function removeHousing(idx) { state.housing.splice(idx, 1); saveState(); renderAll(); }
+function clearAllLogs() {
+  if (!confirm('Hapus semua riwayat Log Masuk, Log Keluar, dan Log Sistem?')) return;
+  state.txLogs = []; state.sysLogs = []; saveState(); renderAll();
+}
+
+function renderStockTable(tableId, cat) {
+  const tbl = document.getElementById(tableId);
+  const rows = ITEM_CATALOG[cat].map(([key, label]) => {
+    const val = Number(state[cat][key] || 0);
+    const min = Number(state.mins[cat][key] || 0);
+    const diff = min > 0 ? val - min : 0;
+    const st = getStatus(val, min);
+    return `<tr>
+      <td><b>${label}</b></td>
+      <td class="num"><input type="number" min="0" value="${val}" onchange="updateStock('${cat}','${key}',this.value)" /></td>
+      <td class="num"><input type="number" min="0" value="${min}" onchange="updateMin('${cat}','${key}',this.value)" /></td>
+      <td class="num ${min > 0 ? (diff >= 0 ? 'text-green' : 'text-red') : 'text-muted'}">${min > 0 ? (diff >= 0 ? '+' : '') + fmt(diff) : '-'}</td>
+      <td><span class="pill ${st.cls}"><span class="dot ${st.dot}"></span> ${st.label}</span></td>
+    </tr>`;
+  }).join('');
+  tbl.innerHTML = `<thead><tr><th>Item</th><th class="num">Stok Saat Ini</th><th class="num">Min (Editable)</th><th class="num">Selisih</th><th>Status</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+function renderMetaForm(containerId, objKey, fields) {
+  document.getElementById(containerId).innerHTML = fields.map(([key, label, type = 'text']) => `
+    <div class="field">
+      <label>${label}</label>
+      <input type="${type}" value="${String(state[objKey][key] ?? '').replace(/"/g, '&quot;')}" onchange="updateMeta('${objKey}','${key}',this.value)" />
+    </div>
+  `).join('');
+}
+
+function renderLogs() {
+  const logsIn = state.txLogs.filter(l => l.type === 'in');
+  const logsOut = state.txLogs.filter(l => l.type === 'out');
+  document.getElementById('cnt-in').textContent = `(${logsIn.length})`;
+  document.getElementById('cnt-out').textContent = `(${logsOut.length})`;
+  document.getElementById('cnt-sys').textContent = `(${state.sysLogs.length})`;
+  document.getElementById('nav-log-cnt').textContent = state.txLogs.length;
+
+  const renderTxTable = (id, rows, isIn) => {
+    const tbl = document.getElementById(id);
+    if (!rows.length) { tbl.innerHTML = '<tbody><tr><td class="text-muted" style="padding:14px;">Belum ada catatan.</td></tr></tbody>'; return; }
+    tbl.innerHTML = `<thead><tr><th>Waktu</th><th>Pelaku</th><th>Item</th><th class="num">Jumlah</th><th class="num">Perubahan</th><th>Keperluan / Catatan</th></tr></thead><tbody>${
+      rows.map(r => `<tr><td class="text-muted">${r.timeWib}</td><td><b>${r.actor}</b></td><td>${r.itemName}</td><td class="num ${isIn ? 'text-green' : 'text-red'}"><b>${isIn ? '+' : '-'}${fmt(r.qty)}</b></td><td class="num text-muted">${fmt(r.before)} → ${fmt(r.after)}</td><td>${r.note || '-'}</td></tr>`).join('')
+    }</tbody>`;
+  };
+  renderTxTable('tbl-log-in', logsIn, true);
+  renderTxTable('tbl-log-out', logsOut, false);
+
+  const sysTbl = document.getElementById('tbl-log-sys');
+  sysTbl.innerHTML = !state.sysLogs.length
+    ? '<tbody><tr><td class="text-muted" style="padding:14px;">Belum ada log sistem.</td></tr></tbody>'
+    : `<thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Detail</th></tr></thead><tbody>${
+        state.sysLogs.map(s => `<tr><td class="text-muted">${s.timeWib}</td><td><b>${s.actor}</b></td><td><span class="pill">${s.action}</span></td><td>${s.detail}</td></tr>`).join('')
+      }</tbody>`;
+}
+
+function renderDashboard() {
+  const uh = Number(state.money.uangHijau || 0), uhSt = getStatus(uh, 100000);
+  document.getElementById('dash-uh-val').textContent = fmt(uh);
+  document.getElementById('dash-uh-badge').className = `pill ${uhSt.cls}`; document.getElementById('dash-uh-badge').textContent = uhSt.label;
+  document.getElementById('dash-uh-bar').style.width = `${uhSt.pct}%`; document.getElementById('dash-uh-bar').style.background = uh >= 100000 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('dash-uh-diff').textContent = `Selisih: ${uh - 100000 >= 0 ? '+' : ''}${fmt(uh - 100000)}`;
+
+  const um = Number(state.illMeta.uangMerah || 0), umSt = getStatus(um, 150000);
+  document.getElementById('dash-um-val').textContent = fmt(um);
+  document.getElementById('dash-um-badge').className = `pill ${umSt.cls}`; document.getElementById('dash-um-badge').textContent = umSt.label;
+  document.getElementById('dash-um-bar').style.width = `${umSt.pct}%`; document.getElementById('dash-um-bar').style.background = um >= 150000 ? 'var(--green)' : 'var(--red)';
+  document.getElementById('dash-um-diff').textContent = `Selisih: ${um - 150000 >= 0 ? '+' : ''}${fmt(um - 150000)}`;
+
+  const roles = ['raw', 'resources', 'illegal', 'money', 'activity', 'overseer'];
+  const labels = { raw: 'Raw', resources: 'Resources', illegal: 'Illegal', money: 'Money', activity: 'Activity', overseer: 'Overseer' };
+  let doneCnt = 0;
+  document.getElementById('checklistGrid').innerHTML = roles.map(r => {
+    const done = !!state.checklist[r]; if (done) doneCnt++;
+    const dotEl = document.getElementById(`dot-${r}`); if (dotEl) dotEl.className = `dot ${done ? 'green' : 'gray'}`;
+    return `<div class="check-pill ${done ? 'done' : ''}" onclick="toggleChecklist('${r}')"><span>${labels[r]}</span><span>${done ? '✓' : '—'}</span></div>`;
+  }).join('');
+  document.getElementById('dash-check-count').textContent = `${doneCnt}/6 role sudah lapor`;
+
+  const sRaw = catSummary('raw'), sRes = catSummary('resources'), legalOk = sRaw.kurang === 0 && sRes.kurang === 0;
+  document.getElementById('dash-legal-badge').className = `pill ${legalOk ? 'badge-aman' : 'badge-lockdown'}`; document.getElementById('dash-legal-badge').textContent = legalOk ? 'AMAN' : 'LOCKDOWN';
+  document.getElementById('hdrLegal').innerHTML = `Legal: <span class="dot ${legalOk ? 'green' : 'red'}"></span> ${legalOk ? 'AMAN' : 'LOCKDOWN'}`;
+  document.getElementById('dash-legal-cards').innerHTML = `
+    <div class="card" style="background:#0d1117;"><div class="card-title"><span>Raw Resources</span><span class="pill ${sRaw.st.cls}">${sRaw.st.label}</span></div><div class="text-red">${sRaw.kurang} item kurang</div><div class="text-muted">dari ${sRaw.total} item</div></div>
+    <div class="card" style="background:#0d1117;"><div class="card-title"><span>Resources (Jadi)</span><span class="pill ${sRes.st.cls}">${sRes.st.label}</span></div><div class="text-red">${sRes.kurang} item kurang</div><div class="text-muted">dari ${sRes.total} item</div></div>
+  `;
+
+  const sPer = catSummary('ill_persenjataan'), sRob = catSummary('ill_robbery'), sBah = catSummary('ill_bahan'), illOk = sPer.kurang === 0 && sRob.kurang === 0 && sBah.kurang === 0;
+  document.getElementById('dash-illegal-badge').className = `pill ${illOk ? 'badge-aman' : 'badge-lockdown'}`; document.getElementById('dash-illegal-badge').textContent = illOk ? 'AMAN' : 'LOCKDOWN';
+  document.getElementById('hdrIllegal').innerHTML = `Illegal: <span class="dot ${illOk ? 'green' : 'red'}"></span> ${illOk ? 'AMAN' : 'LOCKDOWN'}`;
+  document.getElementById('dash-illegal-cards').innerHTML = `
+    <div class="card" style="background:#0d1117;"><div class="card-title"><span>A) Senjata</span><span class="pill ${sPer.st.cls}">${sPer.st.label}</span></div><div class="text-red">${sPer.kurang} kurang</div><div class="text-muted">dari ${sPer.total} item</div></div>
+    <div class="card" style="background:#0d1117;"><div class="card-title"><span>B) Robbery</span><span class="pill ${sRob.st.cls}">${sRob.st.label}</span></div><div class="text-red">${sRob.kurang} kurang</div><div class="text-muted">dari ${sRob.total} item</div></div>
+    <div class="card" style="background:#0d1117;"><div class="card-title"><span>C) Bahan</span><span class="pill ${sBah.st.cls}">${sBah.st.label}</span></div><div class="text-red">${sBah.kurang} kurang</div><div class="text-muted">dari ${sBah.total} item</div></div>
+  `;
+
+  const pendingH = state.housing.filter(h => h.status !== 'Done').length;
+  document.getElementById('hdrHousing').textContent = `Housing Pending: ${pendingH}`;
+  document.getElementById('nav-housing-cnt').textContent = pendingH;
+}
+
+function renderHousing() {
+  document.getElementById('tbl-housing').innerHTML = `<thead><tr><th>Gang</th><th>Total</th><th>Deadline</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${
+    state.housing.map((h, i) => `<tr>
+      <td><input type="text" value="${h.gang}" onchange="updateHousing(${i},'gang',this.value)" /></td>
+      <td><input type="text" value="${h.total}" onchange="updateHousing(${i},'total',this.value)" style="width:90px;" /></td>
+      <td><input type="text" value="${h.deadline}" onchange="updateHousing(${i},'deadline',this.value)" style="width:120px;" /></td>
+      <td><select onchange="updateHousing(${i},'status',this.value)"><option value="Pending" ${h.status==='Pending'?'selected':''}>Pending</option><option value="Proses" ${h.status==='Proses'?'selected':''}>Proses</option><option value="Done" ${h.status==='Done'?'selected':''}>Done</option></select></td>
+      <td><button class="danger sm" onclick="removeHousing(${i})">Hapus</button></td>
+    </tr>`).join('')
+  }</tbody>`;
+}
+
+function buildDiscordReport(scope = 'all') {
+  const lines = [`**HOLLOW — LAPORAN AUDIT (${state.overseer.tgl})**`];
+  const pushCat = (title, cat) => {
+    lines.push(`\n__${title}__`);
+    ITEM_CATALOG[cat].forEach(([k, label]) => {
+      const val = state[cat][k] || 0, min = state.mins[cat][k] || 0;
+      lines.push(`${min > 0 && val < min ? '🔴' : '🟢'} ${label}: **${fmt(val)}**${min > 0 ? ` (min ${fmt(min)})` : ''}`);
+    });
+  };
+  if (scope === 'all' || scope === 'money') {
+    lines.push(`\n__KAS BRANKAS__\n• Uang Hijau: **${fmt(state.money.uangHijau)}** (min 100.000)\n• Uang Merah: **${fmt(state.illMeta.uangMerah)}** (min 150.000)`);
+  }
+  if (scope === 'all' || scope === 'raw') pushCat('RAW RESOURCES', 'raw');
+  if (scope === 'all' || scope === 'resources') pushCat('RESOURCES (LEGAL)', 'resources');
+  if (scope === 'all' || scope === 'illegal') {
+    pushCat('ILLEGAL — A) PERSENJATAAN', 'ill_persenjataan');
+    pushCat('ILLEGAL — B) ROBBERY', 'ill_robbery');
+    pushCat('ILLEGAL — C) BAHAN-BAHAN', 'ill_bahan');
+  }
+  if (scope === 'all' || scope === 'activity') {
+    lines.push(`\n__ACTIVITY__: ${state.activity.ops} | Caller: ${state.activity.caller} | Gear: ${state.activity.reqGear}`);
+  }
+  return lines.join('\n');
+}
+function copyDiscord(scope) { navigator.clipboard.writeText(buildDiscordReport(scope)).then(() => alert('Laporan Discord disalin!')); }
+
+function populateTxDropdown() {
+  const sel = document.getElementById('txItem');
+  if (!sel || sel.options.length > 0) return;
+  const groups = [['raw','Raw Resources'],['resources','Resources (Legal)'],['ill_persenjataan','Illegal - Persenjataan'],['ill_robbery','Illegal - Robbery'],['ill_bahan','Illegal - Bahan-bahan']];
+  const kasOpt = `<optgroup label="Kas Brankas (Keuangan)"><option value="money::uangHijau">Uang Hijau (Legal)</option><option value="illMeta::uangMerah">Uang Merah (Illegal)</option></optgroup>`;
+  sel.innerHTML = kasOpt + groups.map(([cat, gName]) => `<optgroup label="${gName}">${ITEM_CATALOG[cat].map(([k, label]) => `<option value="${cat}::${k}">${label}</option>`).join('')}</optgroup>`).join('');
+}
+
+function renderAll() {
+  populateTxDropdown();
+  renderDashboard();
+  renderStockTable('tbl-raw', 'raw'); renderStockTable('tbl-resources', 'resources');
+  renderStockTable('tbl-ill_persenjataan', 'ill_persenjataan'); renderStockTable('tbl-ill_robbery', 'ill_robbery'); renderStockTable('tbl-ill_bahan', 'ill_bahan');
+  renderMetaForm('meta-raw', 'rawMeta', [['tgl','Tanggal'],['pj','PJ'],['handoff','Handoff'],['kendala','Kendala']]);
+  renderMetaForm('meta-resources', 'resMeta', [['tgl','Tanggal'],['pj','PJ'],['handoff','Handoff'],['reqRaw','Request Raw']]);
+  renderMetaForm('meta-illegal', 'illMeta', [['tgl','Tanggal'],['pj','PJ'],['uangMerah','Uang Merah','number'],['belanja','Belanja'],['masuk','Masuk']]);
+  renderMetaForm('meta-money', 'money', [['tgl','Tanggal'],['pj','PJ'],['uangHijau','Uang Hijau','number'],['masuk','Masuk'],['keluar','Keluar'],['warning','Warning']]);
+  renderMetaForm('meta-activity', 'activity', [['tgl','Tanggal / Jam'],['caller','Caller'],['ops','Operasi'],['hasil','Hasil'],['handoff','Handoff'],['reqGear','Req Gear']]);
+  renderMetaForm('meta-overseer', 'overseer', [['tgl','Tanggal'],['order','Order'],['approval','Approval'],['pivot','Pivot']]);
+  renderHousing();
+  renderLogs();
+  document.getElementById('discordPreview').textContent = buildDiscordReport('all');
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+function switchLogSubtab(sub, btn) {
+  document.querySelectorAll('.subtab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.subtab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`subtab-${sub}`).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `hollow-audit-${new Date().toISOString().slice(0,10)}.json`; a.click();
+}
+function importJSON(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      state = normalizeState(JSON.parse(reader.result));
+      addSysLog('Import JSON', `Import file ${file.name}`); saveState(); renderAll(); alert('JSON berhasil di-import!');
+    } catch { alert('Format JSON tidak valid.'); }
+  };
+  reader.readAsText(file);
+}
+
+function tickClock() {
+  const now = new Date();
+  document.getElementById('clockWib').textContent = `WIB ${now.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false })}`;
+  const hr = Number(now.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }));
+  const peak = document.getElementById('peakBadge');
+  if (hr >= 21 || hr < 1) { peak.textContent = 'PRIME TIME'; peak.className = 'pill badge-aman'; }
+  else { peak.textContent = 'OFF-PEAK'; peak.className = 'pill'; }
+}
+
+document.addEventListener('focusin', e => {
+  if (e.target && e.target.matches('input, select, textarea')) isEditingInput = true;
+});
+document.addEventListener('focusout', e => {
+  if (e.target && e.target.matches('input, select, textarea')) isEditingInput = false;
+});
+
+window.addEventListener('storage', e => {
+  if (e.key === STORAGE_KEY && e.newValue) {
+    try {
+      const next = normalizeState(JSON.parse(e.newValue));
+      if (next.updatedAt > Number(state.updatedAt || 0)) {
+        state = next;
+        if (!isEditingInput) renderAll();
+      }
+    } catch {}
+  }
+  if (e.key === CLOUD_URL_KEY) {
+    const url = getCloudUrl();
+    document.getElementById('cloudUrlInput').value = url;
+    if (document.getElementById('topCloudUrlInput')) document.getElementById('topCloudUrlInput').value = url;
+    restartCloudLoop();
+  }
+  if (e.key === AUTO_SYNC_PAUSED_KEY) {
+    syncToggleUI();
+    restartCloudLoop();
+  }
+});
+
+window.addEventListener('online', () => {
+  backoffMs = SYNC_POLL_MS;
+  if (getCloudUrl() && !isAutoSyncPaused()) {
+    pullCloud(true);
+    restartCloudLoop();
+  }
+});
+
+document.getElementById('picName').value = localStorage.getItem(PIC_KEY) || '';
+document.getElementById('cloudUrlInput').value = getCloudUrl();
+if (document.getElementById('topCloudUrlInput')) document.getElementById('topCloudUrlInput').value = getCloudUrl();
+syncToggleUI();
+renderAll();
+tickClock();
+setInterval(tickClock, 1000);
+
+if (getCloudUrl()) {
+  if (isAutoSyncPaused()) {
+    setSyncBadge('local', 'Auto Sync OFF', 'Klik switch AUTO SYNC untuk sinkronisasi otomatis');
+  } else {
+    pullCloud(true);
+    restartCloudLoop();
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && getCloudUrl() && !isAutoSyncPaused()) pullCloud();
+});
+window.addEventListener('focus', () => {
+  if (getCloudUrl() && !isAutoSyncPaused()) pullCloud();
+});
+</script>
+</body>
+</html>
