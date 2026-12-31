@@ -103,6 +103,64 @@
     .rules-box h4 { color: var(--text); font-size: 12px; margin-bottom: 6px; }
     .rules-box ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
     main { padding: 20px; max-width: 1220px; width: 100%; }
+
+    /* SWITCH AUTO SYNC DI ATAS TAB */
+    .auto-sync-tab-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: #0f1722;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+    }
+    .sync-switch-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sync-switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      cursor: pointer;
+    }
+    .sync-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .sync-slider {
+      position: absolute;
+      inset: 0;
+      background: #30363d;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .sync-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 2px;
+      bottom: 2px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .sync-switch input:checked + .sync-slider {
+      background: var(--green);
+      border-color: var(--green);
+    }
+    .sync-switch input:checked + .sync-slider::before {
+      transform: translateX(20px);
+    }
+
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
     .section-head {
@@ -211,6 +269,7 @@
     <input type="url" id="topCloudUrlInput" placeholder="Tempel URL Firebase .json (biar semua 1 database)" style="width:280px;padding:4px 8px;font-size:12px;" />
     <button class="primary sm" onclick="saveTopCloudUrl()">Aktifkan</button>
     <button class="sm" onclick="pullCloud(true)">Sync Sekarang</button>
+    <button class="sm" id="btnToggleAutoSync" onclick="toggleAutoSync()">Pause Auto</button>
   </div>
 </div>
 
@@ -268,6 +327,29 @@
   </aside>
 
   <main>
+    <!-- SWITCH AUTO SYNC: ON DI ATAS SEMUA TAB -->
+    <div class="auto-sync-tab-bar" id="autoSyncTabBar">
+      <div class="sync-switch-wrap">
+        <label class="sync-switch" title="Nyalakan / Matikan Auto Sync">
+          <input type="checkbox" id="autoSyncToggle" checked onchange="toggleAutoSyncSwitch(this.checked)" />
+          <span class="sync-slider"></span>
+        </label>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="tabSyncStatusBadge" class="pill badge-aman" style="padding:2px 8px;">
+              <span class="dot green" id="tabSyncDot"></span>
+              <b id="tabSyncText">AUTO SYNC: ON</b>
+            </span>
+            <span class="text-muted" id="tabSyncTime">Siap sinkronisasi</span>
+          </div>
+        </div>
+      </div>
+      <div class="flex-row">
+        <button class="sm" onclick="pullCloud(true)">Sync Sekarang</button>
+        <button class="sm" onclick="openCloudSettings()">Atur URL</button>
+      </div>
+    </div>
+
     <!-- DASHBOARD -->
     <section id="tab-dashboard" class="tab-pane active">
       <div class="section-head">
@@ -322,7 +404,6 @@
           <div class="grid-3" id="dash-illegal-cards"></div>
         </div>
       </div>
-
 
       <div class="card mt-16" id="cloudSettingsCard">
         <div class="card-title">
@@ -485,11 +566,13 @@
 const STORAGE_KEY = 'hollow_stash_tracker_v5';
 const PIC_KEY = 'hollow_active_pic';
 const CLOUD_URL_KEY = 'hollow_firebase_url';
+const AUTO_SYNC_PAUSED_KEY = 'hollow_auto_sync_paused';
 
-// Default public/community JSON cloud endpoint (fallback otomatis ke localStorage jika offline/diblokir)
 const DEFAULT_CLOUD_URL = 'https://hollowstash-default-rtdb.asia-southeast1.firebasedatabase.app/hollow.json';
 const SYNC_POLL_MS = 5000;
+const SYNC_MAX_BACKOFF_MS = 30000;
 const SYNC_DEBOUNCE_MS = 600;
+const CLIENT_ID = 'client_' + Math.random().toString(36).slice(2, 10);
 
 const ITEM_CATALOG = {
   raw: [
@@ -517,7 +600,7 @@ const ITEM_CATALOG = {
     ['rye_ergot', 'Rye Ergot', 200], ['liberty_cap', 'Liberty Cap', 200], ['selongsong_9mm', 'Selongsong 9mm', 1000],
     ['selongsong_45acp', 'Selongsong .45 ACP', 1000], ['bp_glock', 'BP Glock', 10], ['bp_mpa', 'BP MPA', 10],
     ['bubuk_besi', 'Bubuk Besi', 0], ['housing', 'Housing', 0], ['muzzle', 'Muzzle', 0],
-    ['handgrip', 'Handgrip', 0], ['set_partisi_senjata', 'Set Partisi Senjata', 0], ['set_perbaikan_senjata', 'Set Perbaikan Senjata', 0]
+    ['handgrip', 'Handgrip', 0], ['set_partisi_senjata', 'Set Partisi Senjata', 0], ['set_perbaikan_senjata', 'Set Perbaikan Senjata', 15]
   ]
 };
 
@@ -529,6 +612,7 @@ function buildDefaultState() {
   });
   return {
     updatedAt: Date.now(),
+    updatedBy: CLIENT_ID,
     rawMeta: { tgl: '28/12', pj: '-Reza, Anggara', handoff: '-Reza', kendala: '-' },
     raw: {
       silver_ore: 1132, gold_ore: 1004, platinum_ore: 969, cooper_ore: 1549,
@@ -560,11 +644,70 @@ function buildDefaultState() {
   };
 }
 
+function normalizeState(parsed) {
+  const def = buildDefaultState();
+  const merged = { ...def, ...(parsed || {}) };
+  merged.mins = { ...def.mins, ...((parsed && parsed.mins) || {}) };
+  Object.keys(ITEM_CATALOG).forEach(cat => {
+    merged[cat] = { ...def[cat], ...((parsed && parsed[cat]) || {}) };
+    merged.mins[cat] = { ...def.mins[cat], ...(merged.mins[cat] || {}) };
+  });
+  merged.rawMeta = { ...def.rawMeta, ...((parsed && parsed.rawMeta) || {}) };
+  merged.resMeta = { ...def.resMeta, ...((parsed && parsed.resMeta) || {}) };
+  merged.illMeta = { ...def.illMeta, ...((parsed && parsed.illMeta) || {}) };
+  merged.money = { ...def.money, ...((parsed && parsed.money) || {}) };
+  merged.activity = { ...def.activity, ...((parsed && parsed.activity) || {}) };
+  merged.overseer = { ...def.overseer, ...((parsed && parsed.overseer) || {}) };
+  merged.checklist = { ...def.checklist, ...((parsed && parsed.checklist) || {}) };
+  merged.txLogs = Array.isArray(parsed && parsed.txLogs) ? parsed.txLogs : [];
+  merged.sysLogs = Array.isArray(parsed && parsed.sysLogs) ? parsed.sysLogs : [];
+  merged.housing = Array.isArray(parsed && parsed.housing) ? parsed.housing : [];
+  merged.updatedAt = Number((parsed && parsed.updatedAt) || Date.now());
+  return merged;
+}
+
 function getCloudUrl() {
   return (localStorage.getItem(CLOUD_URL_KEY) || DEFAULT_CLOUD_URL || '').trim();
 }
+function isAutoSyncPaused() {
+  return localStorage.getItem(AUTO_SYNC_PAUSED_KEY) === '1';
+}
 
-function setSyncBadge(mode, text) {
+function syncToggleUI() {
+  const isOn = !isAutoSyncPaused();
+  const toggle = document.getElementById('autoSyncToggle');
+  const badge = document.getElementById('tabSyncStatusBadge');
+  const dot = document.getElementById('tabSyncDot');
+  const text = document.getElementById('tabSyncText');
+  const oldBtn = document.getElementById('btnToggleAutoSync');
+
+  if (toggle) toggle.checked = isOn;
+  if (oldBtn) oldBtn.textContent = isOn ? 'Pause Auto' : 'Resume Auto';
+
+  if (badge && dot && text) {
+    badge.className = isOn ? 'pill badge-aman' : 'pill badge-nomin';
+    dot.className = isOn ? 'dot green' : 'dot gray';
+    text.textContent = isOn ? 'AUTO SYNC: ON' : 'AUTO SYNC: OFF';
+  }
+}
+
+function toggleAutoSync() {
+  toggleAutoSyncSwitch(isAutoSyncPaused());
+}
+
+function toggleAutoSyncSwitch(isOn) {
+  localStorage.setItem(AUTO_SYNC_PAUSED_KEY, isOn ? '0' : '1');
+  syncToggleUI();
+  restartCloudLoop();
+  if (isOn && getCloudUrl()) {
+    pullCloud(true);
+    setSyncBadge('live', 'Auto Cloud Live');
+  } else {
+    setSyncBadge('local', 'Auto Sync OFF', 'Sinkronisasi otomatis dimatikan sementara');
+  }
+}
+
+function setSyncBadge(mode, text, detailOverride = '') {
   const badge = document.getElementById('syncBadge');
   if (!badge) return;
   const map = {
@@ -577,17 +720,30 @@ function setSyncBadge(mode, text) {
   badge.className = cls;
   badge.style.padding = '2px 8px';
   badge.innerHTML = `<span class="dot ${dot}"></span> ${text}`;
+
   const topDot = document.getElementById('topSyncDot');
   const topTitle = document.getElementById('topSyncTitle');
   const topDesc = document.getElementById('topSyncDesc');
   if (topDot) topDot.className = `dot ${dot}`;
   if (topTitle) topTitle.textContent = text;
   if (topDesc) {
-    if (mode === 'live') topDesc.textContent = '• Terhubung — semua anggota otomatis tarik & kirim update tiap 5 detik';
+    if (detailOverride) topDesc.textContent = `• ${detailOverride}`;
+    else if (mode === 'live') topDesc.textContent = '• Terhubung — semua anggota otomatis tarik & kirim update tiap 5 detik';
     else if (mode === 'sync') topDesc.textContent = '• Sedang menyinkronkan data ke cloud...';
-    else if (mode === 'err') topDesc.textContent = '• Gagal terhubung ke endpoint cloud (cek URL / rules Firebase)';
+    else if (mode === 'err') topDesc.textContent = '• Gagal terhubung ke endpoint cloud (backoff aktif)';
     else topDesc.textContent = '• Simpan lokal aktif — tempel URL Firebase .json di kanan untuk sync semua kru';
   }
+
+  const tabTime = document.getElementById('tabSyncTime');
+  const isOn = !isAutoSyncPaused();
+  if (tabTime) {
+    if (!isOn) tabTime.textContent = 'Dijeda manual (data tetap tersimpan di lokal)';
+    else if (mode === 'live') tabTime.textContent = `Tersinkron • ${nowWibString()}`;
+    else if (mode === 'sync') tabTime.textContent = 'Menyinkronkan ke cloud...';
+    else if (mode === 'err') tabTime.textContent = 'Koneksi tertunda — coba ulang otomatis';
+    else tabTime.textContent = 'Mode lokal';
+  }
+  syncToggleUI();
 }
 
 function openCloudSettings() {
@@ -613,42 +769,40 @@ function saveCloudUrl() {
     return;
   }
   localStorage.setItem(CLOUD_URL_KEY, url);
-  clearInterval(cloudTimer);
+  localStorage.setItem(AUTO_SYNC_PAUSED_KEY, '0');
+  syncToggleUI();
+  backoffMs = SYNC_POLL_MS;
+  restartCloudLoop();
   if (!url) {
     setSyncBadge('local', 'Local Ready');
     document.getElementById('cloudLastSync').textContent = 'Mode Lokal';
     return;
   }
   pullCloud(true);
-  cloudTimer = setInterval(() => pullCloud(), SYNC_POLL_MS);
 }
 
 function clearCloudUrl() {
   localStorage.removeItem(CLOUD_URL_KEY);
   document.getElementById('cloudUrlInput').value = '';
+  if (document.getElementById('topCloudUrlInput')) document.getElementById('topCloudUrlInput').value = '';
+  clearTimeout(cloudTimer);
   setSyncBadge('local', 'Local Ready');
   document.getElementById('cloudLastSync').textContent = 'Mode Lokal';
 }
 
 let state = loadState();
 let cloudTimer = null;
+let backoffMs = SYNC_POLL_MS;
+let pushDebounceTimer = null;
+let isSyncing = false;
+let pendingPush = false;
+let isEditingInput = false;
 
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return buildDefaultState();
-    const parsed = JSON.parse(raw);
-    const def = buildDefaultState();
-    const merged = { ...def, ...parsed };
-    merged.mins = { ...def.mins, ...(parsed.mins || {}) };
-    Object.keys(ITEM_CATALOG).forEach(cat => {
-      merged[cat] = { ...def[cat], ...(parsed[cat] || {}) };
-      merged.mins[cat] = { ...def.mins[cat], ...(merged.mins[cat] || {}) };
-    });
-    merged.txLogs = Array.isArray(parsed.txLogs) ? parsed.txLogs : [];
-    merged.sysLogs = Array.isArray(parsed.sysLogs) ? parsed.sysLogs : [];
-    merged.housing = Array.isArray(parsed.housing) ? parsed.housing : [];
-    return merged;
+    return normalizeState(JSON.parse(raw));
   } catch { return buildDefaultState(); }
 }
 
@@ -670,40 +824,44 @@ function itemLabel(cat, key) {
 
 function saveState(skipCloud = false) {
   state.updatedAt = Date.now();
+  state.updatedBy = CLIENT_ID;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  if (!skipCloud && getCloudUrl()) schedulePushCloud();
+  if (!skipCloud && getCloudUrl() && !isAutoSyncPaused()) schedulePushCloud();
 }
 
-let pushDebounceTimer = null;
-let isSyncing = false;
-let pendingPush = false;
-
 function schedulePushCloud() {
-  if (!getCloudUrl()) return;
+  if (!getCloudUrl() || isAutoSyncPaused()) return;
   clearTimeout(pushDebounceTimer);
+  setSyncBadge('sync', 'Menunggu Sync...', 'Perubahan tersimpan lokal, antre kirim ke cloud');
   pushDebounceTimer = setTimeout(() => { pushCloud(); }, SYNC_DEBOUNCE_MS);
 }
 
 async function pushCloud() {
   const url = getCloudUrl();
-  if (!url) return;
+  if (!url || isAutoSyncPaused()) return;
   if (isSyncing) { pendingPush = true; return; }
   isSyncing = true;
   try {
     setSyncBadge('sync', 'Auto-Sync...');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
     const res = await fetch(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(state)
+      body: JSON.stringify(state),
+      signal: controller.signal
     });
+    clearTimeout(timeout);
     if (!res.ok) throw new Error('HTTP ' + res.status);
+    backoffMs = SYNC_POLL_MS;
     setSyncBadge('live', 'Auto Cloud Live');
     const el = document.getElementById('cloudLastSync');
     if (el) el.textContent = 'Auto-Sync: ' + nowWibString();
   } catch {
-    setSyncBadge('local', 'Local Backup');
+    backoffMs = Math.min(backoffMs * 2, SYNC_MAX_BACKOFF_MS);
+    setSyncBadge('err', 'Sync Tertunda', `Coba lagi dalam ${Math.round(backoffMs / 1000)} detik (data aman di lokal)`);
     const el = document.getElementById('cloudLastSync');
-    if (el) el.textContent = 'Endpoint belum aktif — simpan lokal';
+    if (el) el.textContent = 'Gagal sync — backup lokal aktif';
   } finally {
     isSyncing = false;
     if (pendingPush) { pendingPush = false; schedulePushCloud(); }
@@ -713,37 +871,53 @@ async function pushCloud() {
 async function pullCloud(initialPushIfEmpty = false) {
   const url = getCloudUrl();
   if (!url) { setSyncBadge('local', 'Local Ready'); return; }
-  if (isSyncing) return;
+  if (isSyncing || pendingPush) return;
   isSyncing = true;
   try {
-    const res = await fetch(url + '?t=' + Date.now(), { cache: 'no-store' });
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${sep}t=${Date.now()}`, { cache: 'no-store', signal: controller.signal });
+    clearTimeout(timeout);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
+    backoffMs = SYNC_POLL_MS;
+
     if (data && data.raw) {
       const remoteTs = Number(data.updatedAt || 0);
       const localTs = Number(state.updatedAt || 0);
-      if (remoteTs > localTs) {
-        const def = buildDefaultState();
-        state = { ...def, ...data, mins: { ...def.mins, ...(data.mins || {}) } };
+      if (remoteTs > localTs && data.updatedBy !== CLIENT_ID) {
+        state = normalizeState(data);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        renderAll();
-      } else if (localTs > remoteTs) {
+        if (!isEditingInput) renderAll();
+      } else if (localTs > remoteTs && !isAutoSyncPaused()) {
         pendingPush = true;
       }
-      setSyncBadge('live', 'Auto Cloud Live');
+      setSyncBadge('live', isAutoSyncPaused() ? 'Auto Paused' : 'Auto Cloud Live');
       const el = document.getElementById('cloudLastSync');
       if (el) el.textContent = 'Auto-Sync: ' + nowWibString();
-    } else if (initialPushIfEmpty) {
+    } else if (initialPushIfEmpty && !isAutoSyncPaused()) {
       pendingPush = true;
     } else {
       setSyncBadge('live', 'Cloud Ready');
     }
   } catch {
-    setSyncBadge('local', 'Local Backup');
+    backoffMs = Math.min(backoffMs * 2, SYNC_MAX_BACKOFF_MS);
+    setSyncBadge('err', 'Offline / Retry', `Tarikan berikutnya ${Math.round(backoffMs / 1000)} detik`);
   } finally {
     isSyncing = false;
-    if (pendingPush) { pendingPush = false; schedulePushCloud(); }
+    if (pendingPush && !isAutoSyncPaused()) { pendingPush = false; schedulePushCloud(); }
   }
+}
+
+function restartCloudLoop() {
+  clearTimeout(cloudTimer);
+  if (!getCloudUrl() || isAutoSyncPaused()) return;
+  const loop = async () => {
+    await pullCloud();
+    cloudTimer = setTimeout(loop, backoffMs);
+  };
+  cloudTimer = setTimeout(loop, SYNC_POLL_MS);
 }
 
 function addTxLog(type, cat, key, before, after, note = '') {
@@ -898,7 +1072,6 @@ function renderMetaForm(containerId, objKey, fields) {
   `).join('');
 }
 
-
 function renderLogs() {
   const logsIn = state.txLogs.filter(l => l.type === 'in');
   const logsOut = state.txLogs.filter(l => l.type === 'out');
@@ -906,7 +1079,6 @@ function renderLogs() {
   document.getElementById('cnt-out').textContent = `(${logsOut.length})`;
   document.getElementById('cnt-sys').textContent = `(${state.sysLogs.length})`;
   document.getElementById('nav-log-cnt').textContent = state.txLogs.length;
-
 
   const renderTxTable = (id, rows, isIn) => {
     const tbl = document.getElementById(id);
@@ -1055,9 +1227,7 @@ function importJSON(e) {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const parsed = JSON.parse(reader.result);
-      const def = buildDefaultState();
-      state = { ...def, ...parsed, mins: { ...def.mins, ...(parsed.mins || {}) } };
+      state = normalizeState(JSON.parse(reader.result));
       addSysLog('Import JSON', `Import file ${file.name}`); saveState(); renderAll(); alert('JSON berhasil di-import!');
     } catch { alert('Format JSON tidak valid.'); }
   };
@@ -1073,29 +1243,65 @@ function tickClock() {
   else { peak.textContent = 'OFF-PEAK'; peak.className = 'pill'; }
 }
 
+document.addEventListener('focusin', e => {
+  if (e.target && e.target.matches('input, select, textarea')) isEditingInput = true;
+});
+document.addEventListener('focusout', e => {
+  if (e.target && e.target.matches('input, select, textarea')) isEditingInput = false;
+});
+
+window.addEventListener('storage', e => {
+  if (e.key === STORAGE_KEY && e.newValue) {
+    try {
+      const next = normalizeState(JSON.parse(e.newValue));
+      if (next.updatedAt > Number(state.updatedAt || 0)) {
+        state = next;
+        if (!isEditingInput) renderAll();
+      }
+    } catch {}
+  }
+  if (e.key === CLOUD_URL_KEY) {
+    const url = getCloudUrl();
+    document.getElementById('cloudUrlInput').value = url;
+    if (document.getElementById('topCloudUrlInput')) document.getElementById('topCloudUrlInput').value = url;
+    restartCloudLoop();
+  }
+  if (e.key === AUTO_SYNC_PAUSED_KEY) {
+    syncToggleUI();
+    restartCloudLoop();
+  }
+});
+
+window.addEventListener('online', () => {
+  backoffMs = SYNC_POLL_MS;
+  if (getCloudUrl() && !isAutoSyncPaused()) {
+    pullCloud(true);
+    restartCloudLoop();
+  }
+});
+
 document.getElementById('picName').value = localStorage.getItem(PIC_KEY) || '';
 document.getElementById('cloudUrlInput').value = getCloudUrl();
 if (document.getElementById('topCloudUrlInput')) document.getElementById('topCloudUrlInput').value = getCloudUrl();
+syncToggleUI();
 renderAll();
 tickClock();
 setInterval(tickClock, 1000);
+
 if (getCloudUrl()) {
-  pullCloud(true);
-  cloudTimer = setInterval(() => pullCloud(), SYNC_POLL_MS);
+  if (isAutoSyncPaused()) {
+    setSyncBadge('local', 'Auto Sync OFF', 'Klik switch AUTO SYNC untuk sinkronisasi otomatis');
+  } else {
+    pullCloud(true);
+    restartCloudLoop();
+  }
 }
+
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && getCloudUrl()) pullCloud();
+  if (!document.hidden && getCloudUrl() && !isAutoSyncPaused()) pullCloud();
 });
 window.addEventListener('focus', () => {
-  if (getCloudUrl()) pullCloud();
-});
-window.addEventListener('beforeunload', () => {
-  const url = getCloudUrl();
-  if (url && navigator.sendBeacon) {
-    try {
-      navigator.sendBeacon(url, new Blob([JSON.stringify(state)], { type: 'application/json' }));
-    } catch {}
-  }
+  if (getCloudUrl() && !isAutoSyncPaused()) pullCloud();
 });
 </script>
 </body>
